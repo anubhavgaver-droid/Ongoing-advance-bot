@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: ongoing-story-board
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: API_ID
+        sync: false
+      - key: API_HASH
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: MONGO_URI
+        sync: false
+      - key: OWNER_IDS
+        sync: false
+      - key: DB_CHANNEL
+        sync: false
+      - key: LOG_CHANNEL
+        sync: false
+      - key: UPDATE_CHANNEL
+        sync: false
+      - key: WORKER_URL
+        sync: false
+      - key: SHARED_SECRET
+        sync: false

@@ -1,0 +1,6 @@
+kurigram
+tgcrypto
+motor
+aiohttp
+rapidfuzz
+python-dotenv
