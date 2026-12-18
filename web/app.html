@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ongoing Stories</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0e1020;--card:#171b31;--line:#262c4d;--acc:#7c5cff;--acc2:#ff5cae;--txt:#eef0ff;--mut:#8f96bd}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 12px 28px}
+header{position:sticky;top:0;z-index:5;padding:14px 0 12px;background:linear-gradient(var(--bg) 82%,transparent)}
+h1{font-size:21px;font-weight:800;margin-bottom:10px;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+input{width:100%;padding:13px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:15px;outline:none}
+input:focus{border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;cursor:pointer;transition:transform .15s}
+.card:active{transform:scale(.96)}
+.poster{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.ph{display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800}
+.badge{position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:700;background:#000b;backdrop-filter:blur(6px)}
+.dot{position:absolute;top:10px;right:10px;width:9px;height:9px;border-radius:50%;background:#35e08a;box-shadow:0 0 8px #35e08a}
+.dot.done{background:#8f96bd;box-shadow:none}
+.t{padding:9px 11px 12px;font-size:13px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.msg{grid-column:1/-1;text-align:center;color:var(--mut);padding:40px 0;font-size:14px}
+</style></head><body>
+<header><h1>📚 Ongoing Stories</h1><input id="q" placeholder="Search stories…" autocomplete="off"></header>
+<div class="grid" id="g"></div><div id="s" style="height:1px"></div>
+<script>
+const tg=Telegram.WebApp;tg.ready();tg.expand();
+let page=0,q="",busy=false,more=true,bot="";
+const g=document.getElementById("g");
+function card(s){
+  const d=document.createElement("div");d.className="card";
+  let p;
+  if(s.poster){p=document.createElement("img");p.className="poster";p.loading="lazy";p.src=s.poster;
+    p.onerror=()=>{const f=ph(s);p.replaceWith(f)}}else p=ph(s);
+  d.appendChild(p);
+  if(s.ep){const b=document.createElement("div");b.className="badge";b.textContent="Ep "+s.ep;d.appendChild(b)}
+  const dot=document.createElement("div");dot.className="dot"+(s.status==="completed"?" done":"");d.appendChild(dot);
+  const t=document.createElement("div");t.className="t";t.textContent=s.title;d.appendChild(t);
+  d.onclick=()=>{tg.HapticFeedback&&tg.HapticFeedback.impactOccurred("light");
+    tg.openTelegramLink("https://t.me/"+bot+"?start=s_"+s.sid);setTimeout(()=>tg.close(),250)};
+  return d}
+function ph(s){const f=document.createElement("div");f.className="poster ph";f.textContent=(s.title||"?").trim().charAt(0).toUpperCase();return f}
+function note(t){const m=document.createElement("div");m.className="msg";m.textContent=t;g.appendChild(m)}
+async function load(reset){
+  if(busy||(!more&&!reset))return;busy=true;
+  if(reset){page=0;more=true;g.innerHTML=""}
+  try{
+    const r=await fetch("/api/stories",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:tg.initData,q,page})});
+    if(r.status===401){note("Please open this from the bot.");more=false;busy=false;return}
+    const d=await r.json();bot=d.bot;more=d.more;page++;
+    d.items.forEach(s=>g.appendChild(card(s)));
+    if(!d.items.length&&reset)note("No stories found")
+  }catch(e){note("Could not load. Try again.");more=false}
+  busy=false}
+let tm;document.getElementById("q").oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{q=e.target.value.trim();load(true)},300)};
+new IntersectionObserver(es=>{if(es[0].isIntersecting)load(false)},{rootMargin:"300px"}).observe(document.getElementById("s"));
+load(true);
+</script></body></html>
