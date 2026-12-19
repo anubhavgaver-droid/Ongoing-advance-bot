@@ -1,5 +1,7 @@
 import re
 import time
+import random
+import string
 import secrets
 import datetime as dt
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -21,6 +23,7 @@ DEFAULTS = {
     # batches / keyboard
     "batch_default": "auto", "batch_size": 10, "kb_per_page": 10, "miniapp_on": True,
     # indexing
+    "db_channels": [], "kb_batch_per_page": 10,
     "index_on": True, "auto_create": True, "announce_on": True,
     # logs / misc
     "log_events": True, "log_new_user": True, "admin_bypass": True, "backup_on": True,
@@ -40,6 +43,7 @@ async def init():
     CFG.update({k: v for k, v in doc.items() if k != "_id"})
     await D.episodes.create_index([("sid", ASCENDING), ("ep", ASCENDING)], unique=True)
     await D.stories.create_index("key")
+    await D.stories.create_index("code")
     await D.join_requests.create_index([("uid", 1), ("cid", 1)], unique=True)
     await D.delete_queue.create_index("at")
     await D.ad_requests.create_index("n", unique=True)
@@ -62,14 +66,34 @@ async def _next_id():
     return d["v"]
 
 
-async def add_story(title, desc="", photo_ref=None):
+async def _new_code():
+    while True:
+        c = "".join(random.choices(string.ascii_lowercase + string.digits, k=8))
+        if not await D.stories.find_one({"code": c}):
+            return c
+
+
+async def ensure_code(st):
+    if not st.get("code"):
+        st["code"] = await _new_code()
+        await D.stories.update_one({"_id": st["_id"]}, {"$set": {"code": st["code"]}})
+    return st["code"]
+
+
+async def find_story_code(code):
+    return await D.stories.find_one({"code": code})
+
+
+async def add_story(title, desc="", photo_ref=None, **extra):
     key = norm(title)
     if await D.stories.find_one({"key": key}):
         return None
     sid = await _next_id()
     now = time.time()
     doc = {"_id": sid, "title": title.strip(), "key": key, "desc": desc, "photo_ref": photo_ref,
-           "status": "ongoing", "hidden": False, "last_ep": 0, "created": now, "updated_at": now}
+           "status": "ongoing", "hidden": False, "last_ep": 0, "created": now, "updated_at": now,
+           "code": await _new_code()}
+    doc.update(extra)
     await D.stories.insert_one(doc)
     return doc
 
@@ -156,6 +180,28 @@ async def get_page(uid):
 
 async def set_page(uid, page):
     await D.users.update_one({"_id": uid}, {"$set": {"page": page}})
+
+
+async def user_exists(uid):
+    return await D.users.find_one({"_id": uid}, {"_id": 1}) is not None
+
+
+async def set_bpage(uid, p):
+    await D.users.update_one({"_id": uid}, {"$set": {"bpage": p}}, upsert=True)
+
+
+async def get_bpage(uid):
+    d = await D.users.find_one({"_id": uid}, {"bpage": 1})
+    return (d or {}).get("bpage", 0)
+
+
+async def set_cur(uid, sid):
+    await D.users.update_one({"_id": uid}, {"$set": {"cur": sid}}, upsert=True)
+
+
+async def get_cur(uid):
+    d = await D.users.find_one({"_id": uid}, {"cur": 1})
+    return (d or {}).get("cur")
 
 
 async def get_ad_until(uid):
