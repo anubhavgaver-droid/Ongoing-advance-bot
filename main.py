@@ -4,7 +4,7 @@ from pyrogram import Client, enums, idle
 import config
 from database import db
 from utils import tasks
-from utils.helpers import log, esc
+from utils.helpers import log, esc, db_channels
 from web.server import start_web
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -18,7 +18,7 @@ app = Client(
 
 async def warm_peers():
     """A fresh in-memory session doesn't know the channels yet; resolve them once."""
-    ids = {config.DB_CHANNEL, config.LOG_CHANNEL, config.UPDATE_CHANNEL}
+    ids = {config.LOG_CHANNEL, config.UPDATE_CHANNEL, *db_channels()}
     ids |= {int(ch["id"]) for ch in (db.cfg("fsub_channels") or [])}
     for cid in ids:
         if cid:
