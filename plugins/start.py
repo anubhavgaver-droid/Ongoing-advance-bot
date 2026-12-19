@@ -12,10 +12,14 @@ async def start(c, m):
         uname = f"@{u.username}" if u.username else "—"
         await log(c, f"👤 <b>New user</b>\n{esc(u.first_name)} • {esc(uname)} • <code>{u.id}</code>", "users")
     mk, page, pages, total = await main_kb(await db.get_page(u.id))
-    if len(m.command) > 1 and m.command[1].startswith("s_") and m.command[1][2:].isdigit():
-        await show_card(c, m.chat.id, int(m.command[1][2:]))
-        if new:
-            await m.reply_text("📚 Use the keyboard below to browse more stories.", reply_markup=mk)
+    arg = m.command[1] if len(m.command) > 1 else ""
+    story = None
+    if arg.startswith("story_"):
+        story = await db.find_story_code(arg[6:])
+    elif arg.startswith("s_") and arg[2:].isdigit():
+        story = await db.get_story(int(arg[2:]))
+    if story:
+        await show_card(c, m.chat.id, story["_id"])
         return
     text = (db.cfg("welcome_text") or "Welcome!").replace("{name}", esc(u.first_name or "there"))
     await m.reply_text(text, reply_markup=mk)

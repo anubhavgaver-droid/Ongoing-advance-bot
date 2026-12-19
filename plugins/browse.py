@@ -1,11 +1,14 @@
 import math
+import asyncio
 from pyrogram import Client, filters
 from rapidfuzz import process, fuzz
 from database import db
 from utils.ui import btn, kb
 from utils.helpers import esc, log
 from utils.browse import (main_kb, show_card, edit_card, batches, batch_markup,
-                          BACK, NEXT, ALL, PREFIX)
+                          BACK, NEXT, ALL, PREFIX, story_kb, S_VIEW, S_FULL, S_LATEST, S_CANCEL, FILES_RE)
+from utils.deliver import run_action
+from utils.ui import chunk
 
 LAST_Q = {}
 
@@ -38,15 +41,74 @@ async def all_list(c, chat_id, page, q=None):
         await c.send_message(chat_id, text, reply_markup=kb(rows))
 
 
+async def ep_view(c, chat_id, sid, page, q=None):
+    st = await db.get_story(sid)
+    eps = await db.ep_numbers(sid)
+    per = 50
+    pages = max(1, math.ceil(len(eps) / per))
+    page = max(0, min(page, pages - 1))
+    rows = chunk([btn(str(e), f"ep|{sid}|{e}") for e in eps[page * per:(page + 1) * per]], 5)
+    if pages > 1:
+        nav = []
+        if page > 0:
+            nav.append(btn("⬅️", f"ve|{sid}|{page - 1}"))
+        nav.append(btn(f"{page + 1}/{pages}", "noop"))
+        if page < pages - 1:
+            nav.append(btn("➡️", f"ve|{sid}|{page + 1}"))
+        rows.append(nav)
+    text = f"📖 <b>{esc(st['title'])}</b>\n🎧 Tap an episode ({len(eps)} available)"
+    if q:
+        await q.message.edit_text(text, reply_markup=kb(rows))
+    else:
+        await c.send_message(chat_id, text, reply_markup=kb(rows))
+
+
+@Client.on_callback_query(filters.regex(r"^ve\|"))
+async def cb_ve(c, q):
+    _, sid, page = q.data.split("|")
+    await q.answer()
+    await ep_view(c, q.message.chat.id, int(sid), int(page), q)
+
+
 @Client.on_message(filters.private & filters.text & ~filters.regex(r"^/"), group=1)
 async def on_text(c, m):
     t = m.text.strip()
     uid = m.from_user.id
     if t in (BACK, NEXT):
-        await send_page(c, m, await db.get_page(uid) + (1 if t == NEXT else -1))
+        sid = await db.get_cur(uid)
+        st = await db.get_story(sid) if sid else None
+        if not st:
+            return
+        eps = await db.ep_numbers(sid)
+        mk, page, pages = story_kb(st, eps, await db.get_bpage(uid) + (1 if t == NEXT else -1))
+        await db.set_bpage(uid, page)
+        await m.reply_text(f"📦 Batches — page {page + 1}/{pages}", reply_markup=mk)
         return
     if t == ALL:
         await all_list(c, m.chat.id, 0)
+        return
+    if t == S_CANCEL:
+        await db.set_cur(uid, None)
+        mk, page, pages, total = await main_kb(await db.get_page(uid))
+        await m.reply_text("❎ Cancelled. Pick another story 👇", reply_markup=mk)
+        return
+    fm = FILES_RE.match(t)
+    if fm or t in (S_VIEW, S_FULL, S_LATEST):
+        sid = await db.get_cur(uid)
+        if not sid or not await db.get_story(sid):
+            mk, page, pages, total = await main_kb(await db.get_page(uid))
+            await m.reply_text("Pick a story first 👇", reply_markup=mk)
+            return
+        if fm:
+            act = f"rg|{sid}|{fm.group(1)}-{fm.group(2)}"
+        elif t == S_FULL:
+            act = f"rg|{sid}|all"
+        elif t == S_LATEST:
+            act = f"ep|{sid}|last"
+        else:
+            await ep_view(c, m.chat.id, sid, 0)
+            return
+        asyncio.create_task(run_action(c, uid, act))
         return
     name = t[len(PREFIX):].strip() if t.startswith(PREFIX) else t
     st = await db.find_story_key(db.norm(name))

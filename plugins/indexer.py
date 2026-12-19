@@ -5,7 +5,7 @@ import re
 import config
 from database import db
 from utils.ui import btn, kb
-from utils.helpers import esc, log, parse_name_ep
+from utils.helpers import esc, log, parse_name_ep, db_channels
 from utils.browse import story_photo_fid
 
 MEDIA = filters.document | filters.video | filters.audio | filters.voice
@@ -49,7 +49,13 @@ async def _announce(c, sid):
         await log(c, f"⚠️ Announce failed: <code>{esc(e)}</code>", "events")
 
 
-@Client.on_message(filters.chat(config.DB_CHANNEL) & MEDIA, group=2)
+async def _in_db(_, __, m):
+    return m.chat is not None and m.chat.id in db_channels()
+
+in_db = filters.create(_in_db)
+
+
+@Client.on_message(in_db & MEDIA, group=2)
 async def index(c, m):
     if not db.cfg("index_on"):
         return

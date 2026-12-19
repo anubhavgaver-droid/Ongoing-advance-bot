@@ -21,7 +21,8 @@ SPEC = {
     "caption_tpl": ("s", "Caption template", True),
     "batch_default": ("c", "Default batch mode", ["auto", "manual"]),
     "batch_size": ("n", "Auto batch size", (1, 50)),
-    "kb_per_page": ("n", "Stories per keyboard page", (4, 30)),
+    "kb_per_page": ("n", "Stories on main keyboard", (4, 30)),
+    "kb_batch_per_page": ("n", "Batch buttons per page", (2, 30)),
     "miniapp_on": ("t", "Mini App for View All"),
     "index_on": ("t", "Auto-index DB channel"),
     "auto_create": ("t", "Auto-create new stories"),
@@ -36,7 +37,8 @@ SECTIONS = {
     "fs": ("🔐 Force-Sub", ["fsub_on", "fsub_autoapprove"]),
     "ad": ("📺 Ads (Monetag)", ["ad_mode", "ad_free_hours", "worker_url"]),
     "dl": ("🗑 Auto-Delete & Protection", ["auto_delete", "delete_after", "delete_notice", "protect", "caption_tpl"]),
-    "bt": ("📦 Batches & Keyboard", ["batch_default", "batch_size", "kb_per_page", "miniapp_on"]),
+    "bt": ("📦 Batches & Keyboard", ["batch_default", "batch_size", "kb_per_page", "kb_batch_per_page", "miniapp_on"]),
+    "dc": ("🗄 DB Channels", []),
     "ix": ("🗂 Indexing & Posts", ["index_on", "auto_create", "announce_on"]),
     "lg": ("📝 Logs & Misc", ["log_events", "log_new_user", "admin_bypass", "backup_on", "welcome_text"]),
 }
@@ -68,6 +70,14 @@ def render(sec):
             rows.append([btn(f"❌ {ch['title'][:26]} ({'request' if ch.get('mode') == 'request' else 'direct'})", f"fsd|{i}")])
         rows.append([btn("➕ Add channel", "fsa")])
         text += f"\n\nChannels: <b>{len(chs)}</b>. Bot must be admin in each channel."
+    if sec == "dc":
+        chs = db.cfg("db_channels") or []
+        for i, ch in enumerate(chs):
+            rows.append([btn(f"❌ {ch['title'][:34]}", f"dcd|{i}")])
+        rows.append([btn("➕ Add DB channel", "dca")])
+        text += ("\n\nEpisodes uploaded to ANY of these channels are indexed. The <code>DB_CHANNEL</code> env channel "
+                 f"{'(' + str(config.DB_CHANNEL) + ') ' if config.DB_CHANNEL else ''}is always included and is used for posters.\n"
+                 f"Extra channels: <b>{len(chs)}</b>. Bot must be admin in each.")
     if sec == "ad":
         text += ("\n\n<b>off</b> – no ads\n<b>timed</b> – one ad unlocks free access for N hours\n"
                  "<b>every</b> – an ad on every episode / batch open\n\n"
@@ -209,3 +219,44 @@ async def cb_fsd(c, q):
         await db.set_cfg("fsub_channels", chs)
     await q.answer("Removed")
     await _show(q, "fs")
+
+
+# ---------- extra database channels ----------
+@Client.on_callback_query(admin_f & filters.regex(r"^dca$"))
+async def cb_dca(c, q):
+    S.put(q.from_user.id, "dc_add")
+    await q.answer()
+    await q.message.reply_text("🗄 Forward any message from the channel here, or send its ID (<code>-100…</code>).\nThe bot must be admin there.\n/cancel to stop.")
+
+
+@S.on("dc_add")
+async def h_dc_add(c, m, st):
+    cid = None
+    fwd = getattr(m, "forward_from_chat", None) or getattr(getattr(m, "forward_origin", None), "chat", None)
+    if fwd:
+        cid = fwd.id
+    elif (m.text or "").strip().lstrip("-").isdigit():
+        cid = int(m.text.strip())
+    if not cid:
+        return await m.reply_text("Forward a message from the channel, or send its numeric ID.")
+    try:
+        chat = await c.get_chat(cid)
+    except Exception as e:
+        return await m.reply_text(f"❌ Can't access that chat: <code>{esc(e)}</code>")
+    chs = [x for x in list(db.cfg("db_channels") or []) if int(x["id"]) != cid]
+    chs.append({"id": cid, "title": chat.title})
+    await db.set_cfg("db_channels", chs)
+    S.clear(m.from_user.id)
+    t, mk = render("dc")
+    await m.reply_text("✅ Channel added.\n\n" + t, reply_markup=mk)
+
+
+@Client.on_callback_query(admin_f & filters.regex(r"^dcd\|"))
+async def cb_dcd(c, q):
+    i = int(q.data.split("|")[1])
+    chs = list(db.cfg("db_channels") or [])
+    if 0 <= i < len(chs):
+        chs.pop(i)
+        await db.set_cfg("db_channels", chs)
+    await q.answer("Removed")
+    await _show(q, "dc")
