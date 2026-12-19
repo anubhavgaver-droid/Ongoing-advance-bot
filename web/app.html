@@ -2,59 +2,204 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Ongoing Stories</title>
+<title>Stories</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:#0e1020;--card:#171b31;--line:#262c4d;--acc:#7c5cff;--acc2:#ff5cae;--txt:#eef0ff;--mut:#8f96bd}
+:root{--bg:#0a0c18;--card:#151932;--line:#242a4d;--acc:#7c5cff;--acc2:#ff5cae;--txt:#f1f2ff;--mut:#8f96bd;--ok:#35e08a}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 12px 28px}
-header{position:sticky;top:0;z-index:5;padding:14px 0 12px;background:linear-gradient(var(--bg) 82%,transparent)}
-h1{font-size:21px;font-weight:800;margin-bottom:10px;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
-input{width:100%;padding:13px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:15px;outline:none}
+html,body{background:var(--bg)}
+body{color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:40px;overflow-x:hidden}
+body.lock{overflow:hidden}
+header{position:sticky;top:0;z-index:20;padding:12px 14px 8px;background:linear-gradient(var(--bg) 78%,transparent)}
+.bar{display:flex;align-items:center;gap:10px}
+h1{font-size:22px;font-weight:800;flex:1;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ib{width:40px;height:40px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:17px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#sw{max-height:0;overflow:hidden;transition:max-height .25s}
+#sw.open{max-height:60px;margin-top:10px}
+input{width:100%;padding:12px 15px;border-radius:15px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:15px;outline:none}
 input:focus{border-color:var(--acc)}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:6px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;cursor:pointer;transition:transform .15s}
-.card:active{transform:scale(.96)}
-.poster{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:linear-gradient(135deg,var(--acc),var(--acc2))}
-.ph{display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800}
-.badge{position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:700;background:#000b;backdrop-filter:blur(6px)}
-.dot{position:absolute;top:10px;right:10px;width:9px;height:9px;border-radius:50%;background:#35e08a;box-shadow:0 0 8px #35e08a}
-.dot.done{background:#8f96bd;box-shadow:none}
-.t{padding:9px 11px 12px;font-size:13px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar,.hero::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:8px 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.chip.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+h2{font-size:17px;margin:18px 14px 10px;font-weight:700}
+.hero{display:flex;gap:12px;overflow-x:auto;padding:0 14px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.hc{flex:none;width:78%;max-width:340px;aspect-ratio:16/10;border-radius:20px;overflow:hidden;position:relative;scroll-snap-align:start;cursor:pointer;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.hc img{width:100%;height:100%;object-fit:cover;object-position:top}
+.hc::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,#050612ee)}
+.hc .in{position:absolute;left:14px;right:14px;bottom:12px;z-index:2}
+.hc .n{font-weight:800;font-size:16px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hc .s{font-size:12px;color:#d6d9ff;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 14px}
+@media(max-width:340px){.grid{grid-template-columns:repeat(2,1fr)}}
+.card{cursor:pointer;transition:transform .15s}
+.card:active{transform:scale(.95)}
+.pw{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:2/3;background:linear-gradient(135deg,var(--acc),var(--acc2));border:1px solid var(--line)}
+.pw img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:800}
+.bd{position:absolute;left:6px;top:6px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#000b;backdrop-filter:blur(6px)}
+.dot{position:absolute;right:7px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.done{background:var(--mut);box-shadow:none}
+.t{margin-top:7px;font-size:12px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.g{font-size:10.5px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msg{grid-column:1/-1;text-align:center;color:var(--mut);padding:40px 0;font-size:14px}
+.sk{aspect-ratio:2/3;border-radius:14px;background:linear-gradient(90deg,var(--card) 25%,#1d2244 50%,var(--card) 75%);background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+/* detail sheet */
+#sheet{position:fixed;inset:0;z-index:50;pointer-events:none;visibility:hidden}
+#sheet.open{pointer-events:auto;visibility:visible}
+#sheet .bg{position:absolute;inset:0;background:#000a;backdrop-filter:blur(4px);opacity:0;transition:.25s}
+#sheet.open .bg{opacity:1}
+.pnl{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow-y:auto;background:var(--bg);border-radius:26px 26px 0 0;transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);border-top:1px solid var(--line)}
+#sheet.open .pnl{transform:none}
+.cover{position:relative;height:300px;background:linear-gradient(135deg,var(--acc),var(--acc2));overflow:hidden}
+.cover img{width:100%;height:100%;object-fit:cover;object-position:top}
+.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,var(--bg))}
+.x{position:absolute;top:12px;right:12px;z-index:3;background:#000a;border:0;color:#fff;width:36px;height:36px;border-radius:50%;font-size:16px;cursor:pointer}
+.body{padding:0 18px 28px;margin-top:-52px;position:relative;z-index:2}
+.body h3{font-size:24px;font-weight:800;line-height:1.15}
+.meta{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.m{padding:5px 11px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:12px;color:#cfd3ff}
+.m.live{color:var(--ok);border-color:#35e08a55}
+.play{width:100%;border:0;border-radius:16px;padding:15px;font-size:16px;font-weight:800;color:#fff;background:linear-gradient(90deg,var(--acc),var(--acc2));cursor:pointer;box-shadow:0 10px 30px #7c5cff55}
+.play:active{transform:scale(.98)}
+.d{margin:16px 0 4px;color:#c4c8ea;font-size:14px;line-height:1.55;white-space:pre-wrap}
+.lbl{font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin:20px 0 10px}
+.rg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.r{padding:14px 8px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:14px;font-weight:700;cursor:pointer;transition:.15s}
+.r:active{background:var(--acc);border-color:var(--acc)}
+.r:disabled,.play:disabled{opacity:.5}
+.note{font-size:12px;color:var(--mut);text-align:center;margin-top:14px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,120px);z-index:99;background:#1b2147;border:1px solid var(--line);color:#fff;padding:13px 18px;border-radius:16px;font-size:14px;max-width:90%;text-align:center;transition:transform .3s;box-shadow:0 10px 40px #0009}
+#toast.show{transform:translate(-50%,0)}
 </style></head><body>
-<header><h1>📚 Ongoing Stories</h1><input id="q" placeholder="Search stories…" autocomplete="off"></header>
-<div class="grid" id="g"></div><div id="s" style="height:1px"></div>
+<header>
+  <div class="bar"><h1>🎬 Stories</h1><button class="ib" id="sb">🔍</button></div>
+  <div id="sw"><input id="q" placeholder="Search stories…" autocomplete="off"></div>
+</header>
+<div class="chips" id="chips"></div>
+<div id="hw" style="display:none"><h2>🔥 Latest Updates</h2><div class="hero" id="hero"></div></div>
+<h2 id="gt">All Stories</h2>
+<div class="grid" id="g"></div><div id="s" style="height:2px"></div>
+
+<div id="sheet"><div class="bg" id="bg"></div><div class="pnl" id="pnl"></div></div>
+<div id="toast"></div>
+
 <script>
 const tg=Telegram.WebApp;tg.ready();tg.expand();
-let page=0,q="",busy=false,more=true,bot="";
-const g=document.getElementById("g");
+try{tg.setHeaderColor("#0a0c18");tg.setBackgroundColor("#0a0c18")}catch(e){}
+const $=id=>document.getElementById(id);
+const S={q:"",genre:"",status:"",page:0,more:true,busy:false,first:true};
+let bot="";
+
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+async function api(path,body){
+  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,initData:tg.initData})});
+  if(r.status===401)throw new Error("auth");
+  return r.json()}
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),3200)}
+function hap(k){try{tg.HapticFeedback.notificationOccurred(k)}catch(e){}}
+
+function poster(s,cls){
+  const w=el("div",cls||"pw");
+  const ph=()=>{const p=el("div","ph",(s.title||"?").trim().charAt(0).toUpperCase());w.innerHTML="";w.appendChild(p);return p};
+  if(s.poster){const i=new Image();i.loading="lazy";i.alt="";i.src=s.poster;i.onerror=ph;w.appendChild(i)}else ph();
+  return w}
+
 function card(s){
-  const d=document.createElement("div");d.className="card";
-  let p;
-  if(s.poster){p=document.createElement("img");p.className="poster";p.loading="lazy";p.src=s.poster;
-    p.onerror=()=>{const f=ph(s);p.replaceWith(f)}}else p=ph(s);
-  d.appendChild(p);
-  if(s.ep){const b=document.createElement("div");b.className="badge";b.textContent="Ep "+s.ep;d.appendChild(b)}
-  const dot=document.createElement("div");dot.className="dot"+(s.status==="completed"?" done":"");d.appendChild(dot);
-  const t=document.createElement("div");t.className="t";t.textContent=s.title;d.appendChild(t);
-  d.onclick=()=>{tg.HapticFeedback&&tg.HapticFeedback.impactOccurred("light");
-    tg.openTelegramLink("https://t.me/"+bot+"?start=s_"+s.sid);setTimeout(()=>tg.close(),250)};
-  return d}
-function ph(s){const f=document.createElement("div");f.className="poster ph";f.textContent=(s.title||"?").trim().charAt(0).toUpperCase();return f}
-function note(t){const m=document.createElement("div");m.className="msg";m.textContent=t;g.appendChild(m)}
+  const c=el("div","card");const pw=poster(s);
+  if(s.ep)pw.appendChild(el("div","bd","Ep "+s.ep));
+  pw.appendChild(el("div","dot"+(s.status==="completed"?" done":"")));
+  c.appendChild(pw);c.appendChild(el("div","t",s.title));
+  if(s.genre)c.appendChild(el("div","g",s.genre));
+  c.onclick=()=>openSheet(s.sid);return c}
+
+function heroCard(s){
+  const c=el("div","hc");
+  if(s.poster){const i=new Image();i.src=s.poster;i.alt="";i.onerror=()=>i.remove();c.appendChild(i)}
+  const n=el("div","in");n.appendChild(el("div","n",s.title));
+  n.appendChild(el("div","s",(s.ep?"🎧 Ep "+s.ep:"")+(s.genre?" • "+s.genre:"")));
+  c.appendChild(n);c.onclick=()=>openSheet(s.sid);return c}
+
+function buildChips(genres){
+  const box=$("chips");box.innerHTML="";
+  const defs=[["All","",""],["🟢 Ongoing","","ongoing"],["✅ Completed","","completed"],...genres.map(g=>[g,g,""])];
+  defs.forEach(([label,genre,status])=>{
+    const c=el("div","chip",label);
+    if(S.genre===genre&&S.status===status)c.classList.add("on");
+    c.onclick=()=>{S.genre=genre;S.status=status;buildChips(genres);load(true)};
+    box.appendChild(c)})}
+
+let genresCache=[];
 async function load(reset){
-  if(busy||(!more&&!reset))return;busy=true;
-  if(reset){page=0;more=true;g.innerHTML=""}
+  if(S.busy||(!S.more&&!reset))return;S.busy=true;
+  const g=$("g");
+  if(reset){S.page=0;S.more=true;g.innerHTML="";for(let i=0;i<6;i++)g.appendChild(el("div","sk"))}
   try{
-    const r=await fetch("/api/stories",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:tg.initData,q,page})});
-    if(r.status===401){note("Please open this from the bot.");more=false;busy=false;return}
-    const d=await r.json();bot=d.bot;more=d.more;page++;
+    const d=await api("/api/stories",{q:S.q,genre:S.genre,status:S.status,page:S.page});
+    if(reset)g.innerHTML="";
+    bot=d.bot;S.more=d.more;S.page++;
+    if(d.genres&&S.first){genresCache=d.genres;buildChips(genresCache);S.first=false}
+    const plain=!S.q&&!S.genre&&!S.status;
+    if(reset){
+      $("hw").style.display=plain&&d.items.length?"block":"none";
+      $("hero").innerHTML="";if(plain)d.items.slice(0,6).forEach(s=>$("hero").appendChild(heroCard(s)));
+      $("gt").textContent=plain?"All Stories":"Results"}
     d.items.forEach(s=>g.appendChild(card(s)));
-    if(!d.items.length&&reset)note("No stories found")
-  }catch(e){note("Could not load. Try again.");more=false}
-  busy=false}
-let tm;document.getElementById("q").oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{q=e.target.value.trim();load(true)},300)};
-new IntersectionObserver(es=>{if(es[0].isIntersecting)load(false)},{rootMargin:"300px"}).observe(document.getElementById("s"));
-load(true);
+    if(!d.items.length&&reset)g.appendChild(el("div","msg","No stories found"))
+  }catch(e){
+    if(e.message==="auth")goBot();else{g.innerHTML="";g.appendChild(el("div","msg","Could not load. Pull down and try again."));S.more=false}}
+  S.busy=false}
+
+/* ---- detail sheet ---- */
+function closeSheet(){$("sheet").classList.remove("open");document.body.classList.remove("lock");try{tg.BackButton.hide()}catch(e){}}
+async function openSheet(sid){
+  const p=$("pnl");p.innerHTML="";p.scrollTop=0;
+  const sk=el("div","cover");p.appendChild(sk);
+  $("sheet").classList.add("open");document.body.classList.add("lock");
+  try{tg.BackButton.show();tg.BackButton.onClick(closeSheet)}catch(e){}
+  let d;
+  try{d=await api("/api/story",{sid});if(!d.ok)throw 0}catch(e){closeSheet();toast("Story not available");return}
+  p.innerHTML="";
+  const cv=el("div","cover");
+  if(d.poster){const i=new Image();i.src=d.poster;i.alt="";i.onerror=()=>i.remove();cv.appendChild(i)}
+  const x=el("button","x","✕");x.onclick=closeSheet;cv.appendChild(x);p.appendChild(cv);
+  const b=el("div","body");b.appendChild(el("h3","",d.title));
+  const meta=el("div","meta");
+  meta.appendChild(el("span","m"+(d.status==="ongoing"?" live":""),d.status==="ongoing"?"🟢 Ongoing":"✅ Completed"));
+  if(d.genre)meta.appendChild(el("span","m","🧩 "+d.genre));
+  if(d.platform)meta.appendChild(el("span","m","🖥️ "+d.platform));
+  meta.appendChild(el("span","m","🎬 "+(d.total||d.available)+" episodes"));
+  if(d.total&&d.available!==d.total&&d.status==="ongoing")meta.appendChild(el("span","m","🎧 "+d.available+" available"));
+  b.appendChild(meta);
+  if(d.latest){const pb=el("button","play","▶  Latest Episode "+d.latest);pb.onclick=()=>send(d,d.latest,d.latest,pb);b.appendChild(pb)}
+  if(d.desc)b.appendChild(el("div","d",d.desc));
+  b.appendChild(el("div","lbl","Episodes"));
+  const rg=el("div","rg");
+  if(!d.ranges.length)rg.appendChild(el("div","msg","No episodes uploaded yet"));
+  d.ranges.forEach(r=>{const bt=el("button","r",r.lo===r.hi?"Ep "+r.lo:"Ep "+r.lo+" – "+r.hi);bt.onclick=()=>send(d,r.lo,r.hi,bt);rg.appendChild(bt)});
+  b.appendChild(rg);
+  b.appendChild(el("div","note","Files are sent to your chat with the bot"));
+  p.appendChild(b)}
+
+async function send(d,lo,hi,btn){
+  btn.disabled=true;
+  try{
+    const r=await api("/api/send",{sid:d.sid,lo,hi});
+    if(r.status==="sent"){hap("success");toast("✅ Check your PM — your files are being sent")}
+    else if(r.status==="start"){toast("Opening the bot…");setTimeout(()=>{tg.openTelegramLink(r.link);tg.close()},500)}
+    else toast("Something went wrong, try again")
+  }catch(e){if(e.message==="auth")goBot();else toast("Network error, try again")}
+  setTimeout(()=>btn.disabled=false,2500)}
+
+/* opened outside the bot -> send the user to the bot */
+async function goBot(){
+  try{const r=await fetch("/api/info");const d=await r.json();location.replace("https://t.me/"+d.bot)}
+  catch(e){document.body.textContent="Please open this from the Telegram bot."}}
+
+$("sb").onclick=()=>{const w=$("sw");w.classList.toggle("open");if(w.classList.contains("open"))$("q").focus()};
+$("bg").onclick=closeSheet;
+let tm;$("q").oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{S.q=e.target.value.trim();load(true)},300)};
+new IntersectionObserver(es=>{if(es[0].isIntersecting&&!S.first)load(false)},{rootMargin:"400px"}).observe($("s"));
+if(!tg.initData)goBot();else load(true);
 </script></body></html>
