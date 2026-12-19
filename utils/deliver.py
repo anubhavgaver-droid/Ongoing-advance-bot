@@ -138,6 +138,12 @@ async def _run(client, uid, action, bypass_ad):
         n = (max(eps) if eps else 0) if arg == "last" else (int(arg) if arg.isdigit() else 0)
         d = await db.get_episode(sid, n)
         docs = [d] if d else []
+    elif kind == "rg":
+        try:
+            lo, hi = (1, 10 ** 9) if arg == "all" else tuple(map(int, arg.split("-")))
+        except ValueError:
+            return
+        docs = await db.episodes_in(sid, lo, hi)
     else:
         b = next((x for x in batches(st, eps) if str(x[0]) == arg), None)
         docs = await db.episodes_in(sid, b[2], b[3]) if b else []

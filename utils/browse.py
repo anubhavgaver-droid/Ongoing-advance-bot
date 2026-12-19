@@ -1,3 +1,4 @@
+import re
 import math
 from pyrogram.types import ReplyKeyboardMarkup, KeyboardButton, WebAppInfo
 from pyrogram.errors import MessageNotModified
@@ -8,24 +9,27 @@ from utils.helpers import esc
 
 BACK, NEXT, ALL = "⬅️ Back", "Next ➡️", "📚 View All"
 PREFIX = "📖 "
+S_VIEW = "🔍 VIEW ALL"
+S_FULL = "📦 FULL DELIVERY (ALL FILES)"
+S_LATEST = "📥 LATEST EPISODE"
+S_CANCEL = "❌ CANCEL"
+FILES_RE = re.compile(r"^Files Ep (\d+) To (\d+)$")
 BPAGE = 24
 
 
-async def main_kb(page):
-    """Custom reply keyboard: stories from DB, Back / View All / Next."""
+async def main_kb(page=0):
+    """Main keyboard: latest stories + View All (Mini App). No Next/Back here."""
     per = int(db.cfg("kb_per_page") or 10)
     total = await db.count_stories()
-    pages = max(1, math.ceil(total / per))
-    page %= pages
-    items = await db.list_stories(skip=page * per, limit=per)
+    items = await db.list_stories(limit=per)
     rows = chunk([KeyboardButton(PREFIX + s["title"]) for s in items], 2)
     if db.cfg("miniapp_on") and config.WEB_URL:
         mid = KeyboardButton(ALL, web_app=WebAppInfo(url=config.WEB_URL + "/app"))
     else:
         mid = KeyboardButton(ALL)
-    rows.append([KeyboardButton(BACK), mid, KeyboardButton(NEXT)])
+    rows.append([mid])
     mk = ReplyKeyboardMarkup(rows, resize_keyboard=True, placeholder="Pick a story or type a name…")
-    return mk, page, pages, total
+    return mk, 0, 1, total
 
 
 def batches(st, eps):
@@ -46,16 +50,74 @@ def batches(st, eps):
     return out
 
 
-def card_text(st, n, last):
-    status = "🟢 Ongoing" if st.get("status", "ongoing") == "ongoing" else "✅ Completed"
-    t = f"📖 <b>{esc(st['title'])}</b>\n\n{status}\n🎧 Episodes: <b>{n}</b>"
-    if last:
-        t += f" (latest: Ep {last})"
+# ---------------- story card ----------------
+def card_lines(st, n):
+    done = st.get("status", "ongoing") == "completed"
+    L = [f"♨️ <b>Story :</b> {esc(st['title'])}",
+         f"🔰 <b>Status :</b> {'Completed ✅' if done else 'Ongoing 🟢'}"]
+    if st.get("platform"):
+        L.append(f"🖥️ <b>Platform :</b> {esc(st['platform'])}")
+    if st.get("genre"):
+        L.append(f"🧩 <b>Genre :</b> {esc(st['genre'])}")
+    total = st.get("total") or n
+    L.append(f"🎬 <b>Episodes :</b> {total}")
+    if st.get("total") and n != st["total"] and not done:
+        L.append(f"🎧 <b>Available :</b> {n}")
+    return "\n".join(L)
+
+
+def card_text(st, n, last=None):
+    t = card_lines(st, n)
     if st.get("desc"):
-        t += f"\n\n<i>{esc(st['desc'][:600])}</i>"
+        t += f"\n\n<i>{esc(st['desc'][:500])}</i>"
     return t
 
 
+def story_kb(st, eps, page=0):
+    """Bottom keyboard of an opened story. Batch buttons are paged; Back/Next show only when needed."""
+    mx = max(eps) if eps else 0
+    bl = batches(st, eps)
+    per = max(2, int(db.cfg("kb_batch_per_page") or 10))
+    pages = max(1, math.ceil(len(bl) / per))
+    page %= pages
+    sl = bl[page * per:(page + 1) * per]
+    rows = chunk([KeyboardButton(f"Files Ep {lo} To {min(hi, mx)}") for _, _, lo, hi in sl], 2)
+    if pages > 1:
+        rows.append([KeyboardButton(BACK), KeyboardButton(NEXT)])
+    rows.append([KeyboardButton(S_VIEW)])
+    if st.get("status", "ongoing") == "ongoing" and eps:
+        rows.append([KeyboardButton(S_LATEST)])
+    rows.append([KeyboardButton(S_FULL)])
+    rows.append([KeyboardButton(S_CANCEL)])
+    return ReplyKeyboardMarkup(rows, resize_keyboard=True, placeholder="Choose a batch…"), page, pages
+
+
+async def share_link(client, st):
+    code = await db.ensure_code(st)
+    return f"https://t.me/{client.me.username}?start=story_{code}"
+
+
+async def post_text(client, st, n):
+    link = await share_link(client, st)
+    return f"➕ <b>New story added!</b>\n\n{card_lines(st, n)}\n\n🔗 <b>Shareable Link:</b>\n{link}", link
+
+
+async def post_new_story(client, st):
+    """'New story added!' post with poster + share link into the update channel."""
+    if not config.UPDATE_CHANNEL:
+        return False
+    n = await db.ep_count(st["_id"])
+    text, link = await post_text(client, st, n)
+    mk = kb([[btn("▶️ Open in Bot", url=link)]])
+    fid = await story_photo_fid(client, st)
+    if fid:
+        await client.send_photo(config.UPDATE_CHANNEL, fid, caption=text, reply_markup=mk)
+    else:
+        await client.send_message(config.UPDATE_CHANNEL, text, reply_markup=mk)
+    return True
+
+
+# ---------------- old inline helpers (still used by older messages) ----------------
 def card_markup(st, bl, page=0):
     sid = st["_id"]
     rows = []
@@ -65,14 +127,6 @@ def card_markup(st, bl, page=0):
     page = max(0, min(page, pages - 1))
     sl = bl[page * BPAGE:(page + 1) * BPAGE]
     rows += chunk([btn(f"📦 {lbl}", f"bt|{sid}|{bid}") for bid, lbl, lo, hi in sl], 3)
-    if pages > 1:
-        nav = []
-        if page > 0:
-            nav.append(btn("⬅️", f"bp|{sid}|{page - 1}"))
-        nav.append(btn(f"{page + 1}/{pages}", "noop"))
-        if page < pages - 1:
-            nav.append(btn("➡️", f"bp|{sid}|{page + 1}"))
-        rows.append(nav)
     return kb(rows)
 
 
@@ -113,19 +167,21 @@ async def edit_card(q, text, mk):
 
 
 async def show_card(client, chat_id, sid, q=None, page=0):
+    """Poster + details with the story's bottom keyboard (batch buttons)."""
+    if q:
+        try:
+            await q.answer()
+        except Exception:
+            pass
     st = await db.get_story(sid)
     if not st or st.get("hidden"):
-        if q:
-            await q.answer("Story not available", show_alert=True)
-        else:
-            await client.send_message(chat_id, "❌ Story not found.")
+        await client.send_message(chat_id, "❌ Story not found.")
         return
     eps = await db.ep_numbers(sid)
-    text = card_text(st, len(eps), st.get("last_ep"))
-    mk = card_markup(st, batches(st, eps), page)
-    if q:
-        await edit_card(q, text, mk)
-        return
+    await db.set_cur(chat_id, sid)
+    mk, _, _ = story_kb(st, eps, 0)
+    await db.set_bpage(chat_id, 0)
+    text = card_text(st, len(eps))
     fid = await story_photo_fid(client, st)
     if fid:
         await client.send_photo(chat_id, fid, caption=text, reply_markup=mk)

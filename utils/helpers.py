@@ -24,6 +24,43 @@ async def _adm(_, __, u):
 admin_f = filters.create(_adm)
 
 
+def db_channels():
+    """All database channels: the DB_CHANNEL env one first, then those added in /settings."""
+    ids = [config.DB_CHANNEL] if config.DB_CHANNEL else []
+    for ch in (db.cfg("db_channels") or []):
+        cid = int(ch["id"])
+        if cid not in ids:
+            ids.append(cid)
+    return ids
+
+
+def primary_db():
+    ids = db_channels()
+    return ids[0] if ids else 0
+
+
+_LINK_RE = re.compile(r"(?:https?://)?t\.me/(?:c/(?P<c>\d+)|(?P<u>[A-Za-z0-9_]{4,}))/(?:\d+/)?(?P<m>\d+)")
+
+
+async def parse_msg_ref(client, m):
+    """(chat_id, message_id) from a t.me message link or from a forwarded channel message."""
+    chat = getattr(m, "forward_from_chat", None)
+    mid = getattr(m, "forward_from_message_id", None)
+    if not chat:
+        fo = getattr(m, "forward_origin", None)
+        chat = getattr(fo, "chat", None)
+        mid = getattr(fo, "message_id", None) or mid
+    if chat and mid:
+        return chat.id, mid
+    mm = _LINK_RE.search(m.text or m.caption or "")
+    if not mm:
+        return None
+    msg_id = int(mm.group("m"))
+    if mm.group("c"):
+        return int("-100" + mm.group("c")), msg_id
+    return (await client.get_chat(mm.group("u"))).id, msg_id
+
+
 def fmt_dur(sec):
     sec = int(sec)
     if sec < 60:
